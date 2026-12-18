@@ -1,5 +1,6 @@
 const Cart = require("../model/cartmodel");
 const Order = require("../model/ordermodel");
+const { notifyOrderSafely } = require("../services/orderNotificationWorkflow");
 
 const buildOrderItems = (items) =>
   items.map((item) => ({
@@ -14,7 +15,11 @@ const buildOrderItems = (items) =>
     total: Number(item.price) * Number(item.quantity),
   }));
 
-const checkout = async (req, res) => {
+const createCheckoutHandler = ({
+  CartModel = Cart,
+  OrderModel = Order,
+  notifyOrder = notifyOrderSafely,
+} = {}) => async (req, res) => {
   try {
     const cartId = String(
       req.body?.cartId || req.query?.cartId || req.headers["x-cart-id"] || "default"
@@ -27,7 +32,7 @@ const checkout = async (req, res) => {
       });
     }
 
-    const cart = await Cart.findOne({ cartId });
+    const cart = await CartModel.findOne({ cartId });
 
     if (!cart || cart.items.length === 0) {
       return res.status(400).json({
@@ -39,7 +44,7 @@ const checkout = async (req, res) => {
     const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
     const totalAmount = items.reduce((sum, item) => sum + item.total, 0);
 
-    const order = await Order.create({
+    const order = await OrderModel.create({
       cartId,
       customerName,
       email,
@@ -52,7 +57,9 @@ const checkout = async (req, res) => {
       orderStatus: "Pending",
     });
 
-    await Cart.findOneAndDelete({ cartId });
+    await CartModel.findOneAndDelete({ cartId });
+
+    await notifyOrder(order);
 
     res.status(201).json({
       message: "Order placed successfully",
@@ -65,4 +72,6 @@ const checkout = async (req, res) => {
   }
 };
 
-module.exports = { checkout };
+const checkout = createCheckoutHandler();
+
+module.exports = { buildOrderItems, checkout, createCheckoutHandler };

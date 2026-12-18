@@ -49,8 +49,17 @@ const createProduct = async (req, res) => {
   }
 };
 
-const getProducts = async (req, res) => {
+const createGetProductsHandler = ({ ProductModel = Product } = {}) => async (req, res) => {
   try {
+    const storedProducts = await ProductModel.find();
+
+    if (storedProducts.length > 0) {
+      return res.status(200).json({
+        message: "Products fetched successfully",
+        products: storedProducts,
+      });
+    }
+
     const products = [
       {
 
@@ -82,7 +91,7 @@ const getProducts = async (req, res) => {
 
         image:
 
-"https://cdn.phototourl.com/free/2026-09-09-a2ba6e73-4b73-47b5-a98d-00257d9c2c97.jpg",
+"/images/products/wheat-bread.png",
 
 
 
@@ -122,7 +131,7 @@ const getProducts = async (req, res) => {
 
 
 
-          "https://cdn.phototourl.com/free/2026-09-09-5df1e17a-680c-4e63-97a6-b32b627dac1a.jpg",
+          "/images/products/white-bread.png",
 
 
       },
@@ -139,7 +148,10 @@ const getProducts = async (req, res) => {
   }
 };
 
+const getProducts = createGetProductsHandler();
+
 module.exports = {
   createProduct,
+  createGetProductsHandler,
   getProducts,
 };

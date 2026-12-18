@@ -1,7 +1,11 @@
 const Order = require("../model/ordermodel");
+const { notifyOrderSafely } = require("../services/orderNotificationWorkflow");
 
 // CREATE ORDER
-const createOrder = async (req, res) => {
+const createOrderHandler = ({
+  OrderModel = Order,
+  notifyOrder = notifyOrderSafely,
+} = {}) => async (req, res) => {
   try {
     const {
       customerName,
@@ -41,7 +45,7 @@ const createOrder = async (req, res) => {
       0
     );
 
-    const order = await Order.create({
+    const order = await OrderModel.create({
       customerName,
       email,
       phone,
@@ -52,6 +56,8 @@ const createOrder = async (req, res) => {
       paymentStatus,
       orderStatus,
     });
+
+    await notifyOrder(order);
 
     res.status(201).json({
       success: true,
@@ -65,6 +71,8 @@ const createOrder = async (req, res) => {
     });
   }
 };
+
+const createOrder = createOrderHandler();
 
 // GET ALL ORDERS
 const getOrders = async (req, res) => {
@@ -198,6 +206,7 @@ const deleteOrder = async (req, res) => {
 
 module.exports = {
   createOrder,
+  createOrderHandler,
   getOrders,
   getOrderById,
   updateOrder,
