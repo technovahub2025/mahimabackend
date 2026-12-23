@@ -4,6 +4,11 @@ const { test } = require("node:test");
 const { createCheckoutHandler } = require("../controller/checkout");
 const { createOrderHandler } = require("../controller/odercontroller");
 const { notifyOrderSafely } = require("./orderNotificationWorkflow");
+const { createCartSessionToken } = require("./cartSession");
+
+process.env.CART_SESSION_SECRET = "test-cart-session-secret";
+const cartToken = createCartSessionToken();
+const testOrderNumber = async () => "MF-20261223-0001";
 
 const createResponse = () => ({
   statusCode: null,
@@ -33,7 +38,7 @@ const cart = {
   ],
 };
 
-test("successful checkout saves the order and triggers notification after persistence", async () => {
+test("legacy checkout saves a pending order without paid notifications", async () => {
   let createdOrder;
   let deletedCartId;
   const notifications = [];
@@ -52,6 +57,7 @@ test("successful checkout saves the order and triggers notification after persis
         return createdOrder;
       },
     },
+    generateOrderNumber: testOrderNumber,
     async notifyOrder(order) {
       notifications.push(order);
     },
@@ -67,17 +73,17 @@ test("successful checkout saves the order and triggers notification after persis
         address: "12 Market Road",
       },
       query: {},
-      headers: {},
+      headers: { "x-cart-token": cartToken },
     },
     response
   );
 
   assert.equal(response.statusCode, 201);
-  assert.equal(deletedCartId, "default");
+  assert.ok(deletedCartId);
+  assert.equal(createdOrder.publicOrderNumber, "MF-20261223-0001");
   assert.equal(createdOrder.totalQuantity, 2);
   assert.equal(createdOrder.totalAmount, 240);
-  assert.equal(notifications.length, 1);
-  assert.equal(notifications[0]._id, "order-1");
+  assert.equal(notifications.length, 0);
 });
 
 test("failed order persistence does not trigger notification", async () => {
@@ -94,6 +100,7 @@ test("failed order persistence does not trigger notification", async () => {
         throw new Error("database unavailable");
       },
     },
+    generateOrderNumber: testOrderNumber,
     async notifyOrder() {
       notificationCalls += 1;
     },
@@ -104,14 +111,14 @@ test("failed order persistence does not trigger notification", async () => {
     {
       body: { customerName: "Asha", phone: "9876543210", address: "Address" },
       query: {},
-      headers: {},
+      headers: { "x-cart-token": cartToken },
     },
     response
   );
 
   assert.equal(response.statusCode, 500);
   assert.equal(notificationCalls, 0);
-  assert.equal(response.body.message, "database unavailable");
+  assert.equal(response.body.message, "Unable to place order");
 });
 
 test("notification workflow swallows unexpected notification errors", async () => {
@@ -123,14 +130,20 @@ test("notification workflow swallows unexpected notification errors", async () =
   assert.equal(result.failed, 1);
 });
 
-test("the authenticated order creation path uses the same notification workflow", async () => {
+test("the authenticated order creation path remains pending until payment verification", async () => {
   const notifications = [];
   const handler = createOrderHandler({
+    ProductModel: {
+      async find() {
+        return [{ _id: "bread-1", productName: "Wheat Bread", price: 120, isActive: true }];
+      },
+    },
     OrderModel: {
       async create(document) {
         return { _id: "order-3", ...document };
       },
     },
+    generateOrderNumber: testOrderNumber,
     async notifyOrder(order) {
       notifications.push(order);
     },
@@ -145,10 +158,12 @@ test("the authenticated order creation path uses the same notification workflow"
         address: "Address",
         items: [{ productId: "bread-1", name: "Wheat Bread", price: 120, quantity: 1 }],
       },
+      headers: { "x-cart-token": cartToken },
     },
     response
   );
 
   assert.equal(response.statusCode, 201);
-  assert.equal(notifications[0]._id, "order-3");
+  assert.equal(response.body.data.publicOrderNumber, "MF-20261223-0001");
+  assert.equal(notifications.length, 0);
 });

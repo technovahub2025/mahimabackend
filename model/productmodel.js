@@ -35,6 +35,11 @@ const productSchema = new mongoose.Schema(
       default: 0,
     },
 
+    trackInventory: {
+      type: Boolean,
+      default: true,
+    },
+
     soldQuantity: {
       type: Number,
       default: 0,

@@ -1,10 +1,14 @@
 const Order = require("../model/ordermodel");
-const { notifyOrderSafely } = require("../services/orderNotificationWorkflow");
+const Product = require("../model/productmodel");
+const { calculateTrustedCart } = require("../services/orderPricingService");
+const { getCartIdFromRequest } = require("../services/cartSession");
+const { generatePublicOrderNumber } = require("../services/publicOrderNumberService");
 
 // CREATE ORDER
 const createOrderHandler = ({
   OrderModel = Order,
-  notifyOrder = notifyOrderSafely,
+  ProductModel = Product,
+  generateOrderNumber = generatePublicOrderNumber,
 } = {}) => async (req, res) => {
   try {
     const {
@@ -13,51 +17,33 @@ const createOrderHandler = ({
       phone,
       address,
       items = [],
-      paymentStatus = "Pending",
-      orderStatus = "Pending",
     } = req.body;
+    const cartId = getCartIdFromRequest(req);
 
-    if (!customerName || !phone || !address || !Array.isArray(items) || items.length === 0) {
+    if (!cartId || !customerName || !phone || !address || !/^[+\d\s()./-]{8,20}$/.test(String(phone)) || (email && !/^\S+@\S+\.\S+$/.test(String(email))) || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "customerName, phone, address, and items are required",
+        message: "A valid cart session, customerName, phone, address, and items are required",
       });
     }
 
-    const normalizedItems = items.map((item) => ({
-      productId: String(item.productId),
-      name: item.name,
-      description: item.description || "",
-      price: Number(item.price),
-      rating: Number(item.rating || 0),
-      category: item.category || "",
-      image: item.image || "",
-      quantity: Number(item.quantity),
-      total: Number(item.total ?? Number(item.price) * Number(item.quantity)),
-    }));
-
-    const totalQuantity = normalizedItems.reduce(
-      (sum, item) => sum + item.quantity,
-      0
-    );
-    const totalAmount = normalizedItems.reduce(
-      (sum, item) => sum + item.total,
-      0
-    );
+    const pricedCart = await calculateTrustedCart(items, { ProductModel });
+    const publicOrderNumber = await generateOrderNumber();
 
     const order = await OrderModel.create({
+      cartId,
+      publicOrderNumber,
       customerName,
       email,
       phone,
       address,
-      items: normalizedItems,
-      totalQuantity,
-      totalAmount,
-      paymentStatus,
-      orderStatus,
+      items: pricedCart.items,
+      totalQuantity: pricedCart.totalQuantity,
+      totalAmount: pricedCart.totalAmount,
+      paymentStatus: "Pending",
+      paymentVerificationStatus: "pending",
+      orderStatus: "Pending",
     });
-
-    await notifyOrder(order);
 
     res.status(201).json({
       success: true,
@@ -65,9 +51,10 @@ const createOrderHandler = ({
       data: order,
     });
   } catch (error) {
+    console.error("Order creation failed:", error?.name || "request error");
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to create order",
     });
   }
 };
@@ -87,7 +74,7 @@ const getOrders = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to fetch orders",
     });
   }
 };
@@ -111,7 +98,7 @@ const getOrderById = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to fetch order",
     });
   }
 };
@@ -119,6 +106,27 @@ const getOrderById = async (req, res) => {
 // UPDATE ORDER
 const updateOrder = async (req, res) => {
   try {
+    const paymentFields = [
+      "paymentProvider",
+      "razorpayOrderId",
+      "razorpayPaymentId",
+      "paymentAmount",
+      "paymentCurrency",
+      "paymentStatus",
+      "paymentVerificationStatus",
+      "paymentCreatedAt",
+      "paymentVerifiedAt",
+      "paymentFailedAt",
+      "paymentFailureReason",
+      "webhookEventIds",
+    ];
+    if (paymentFields.some((field) => Object.prototype.hasOwnProperty.call(req.body || {}, field))) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment fields can only be changed by the payment verification workflow",
+      });
+    }
+
     const order = await Order.findByIdAndUpdate(
       req.params.id,
       req.body,
@@ -143,7 +151,7 @@ const updateOrder = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to update order",
     });
   }
 };
@@ -174,7 +182,7 @@ const updateOrderStatus = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to update order status",
     });
   }
 };
@@ -199,7 +207,7 @@ const deleteOrder = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to delete order",
     });
   }
 };

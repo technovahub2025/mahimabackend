@@ -3,10 +3,11 @@ const User = require("../model/authmodel");
 
 const register = async (req, res) => {
   try {
-    const { name, email, phone, password } = req.body;
+    const { name, email: rawEmail, phone, password } = req.body || {};
+    const email = String(rawEmail || "").trim().toLowerCase();
 
     // Validation
-    if (!name || !email || !phone || !password) {
+    if (!name || !email || !phone || !password || !/^\S+@\S+\.\S+$/.test(email) || !/^[+\d\s()./-]{8,20}$/.test(String(phone))) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
@@ -44,7 +45,7 @@ const register = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       message: "Registration failed",
-      error: error.message
+      error: "Unable to register user"
     });
   }
 };

@@ -35,6 +35,10 @@ const cartItemSchema = new mongoose.Schema(
       default: 1,
       min: 1,
     },
+    trackInventory: {
+      type: Boolean,
+      default: true,
+    },
   },
   { _id: false }
 );

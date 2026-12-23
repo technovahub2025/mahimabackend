@@ -1,5 +1,7 @@
 const Product = require("../model/productmodel");
 
+const isFiniteNumber = (value) => Number.isFinite(Number(value));
+
 const createProduct = async (req, res) => {
   try {
     const {
@@ -11,6 +13,7 @@ const createProduct = async (req, res) => {
       stock,
       rating = 0,
       isActive = true,
+      trackInventory = true,
     } = req.body;
 
     if (!productName || !category || !description || price === undefined) {
@@ -20,19 +23,30 @@ const createProduct = async (req, res) => {
       });
     }
 
+    if (!isFiniteNumber(price) || Number(price) < 0) {
+      return res.status(400).json({ success: false, message: "Product price is invalid" });
+    }
+    if (stock !== undefined && (!Number.isInteger(Number(stock)) || Number(stock) < 0)) {
+      return res.status(400).json({ success: false, message: "Product stock is invalid" });
+    }
+    if (!isFiniteNumber(rating) || Number(rating) < 0 || Number(rating) > 5) {
+      return res.status(400).json({ success: false, message: "Product rating is invalid" });
+    }
+
     const image = req.file
       ? `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`
       : "";
 
     const product = await Product.create({
-      productName,
-      category,
+      productName: String(productName).trim(),
+      category: String(category).trim(),
       subCategory,
-      description,
-      price,
-      stock: stock ?? 0,
-      rating,
-      isActive,
+      description: String(description).trim(),
+      price: Number(price),
+      stock: stock === undefined ? 0 : Number(stock),
+      rating: Number(rating),
+      isActive: isActive !== false && String(isActive).toLowerCase() !== "false",
+      trackInventory: trackInventory !== false && String(trackInventory).toLowerCase() !== "false",
       image,
     });
 
@@ -42,9 +56,10 @@ const createProduct = async (req, res) => {
       data: product,
     });
   } catch (error) {
+    console.error("Product creation failed:", error?.name || "database error");
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to create product",
     });
   }
 };
@@ -60,6 +75,14 @@ const createGetProductsHandler = ({ ProductModel = Product } = {}) => async (req
       });
     }
 
+    // Empty production catalogs stay empty. The legacy demo catalog below is
+    // intentionally unreachable so a missing database cannot become fake stock.
+    return res.status(200).json({
+      message: "Products fetched successfully",
+      products: [],
+    });
+
+    /* Legacy demo catalog disabled: production must never serve hardcoded products.
     const products = [
       {
 
@@ -141,9 +164,12 @@ const createGetProductsHandler = ({ ProductModel = Product } = {}) => async (req
       message: "Products fetched successfully",
       products,
     });
+    */
   } catch (error) {
-    res.status(500).json({
-      message: error.message,
+    console.error("Product catalog query failed:", error?.name || "database error");
+    res.status(503).json({
+      message: "Product catalog is temporarily unavailable",
+      products: [],
     });
   }
 };

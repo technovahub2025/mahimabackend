@@ -2,9 +2,10 @@ const User = require("../model/authmodel");
 
 const verifyOtp = async (req, res) => {
   try {
-    const { email, otp } = req.body;
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const otp = String(req.body?.otp || "").trim();
 
-    if (!email || !otp) {
+    if (!email || !otp || !/^\d{6}$/.test(otp) || !/^\S+@\S+\.\S+$/.test(email)) {
       return res.status(400).json({ message: "Email and OTP required" });
     }
 
@@ -36,7 +37,7 @@ const verifyOtp = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       message: "OTP verification failed",
-      error: error.message,
+      error: "Unable to verify OTP",
     });
   }
 };

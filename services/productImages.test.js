@@ -38,7 +38,7 @@ test("returns persisted product images instead of replacing them with fallback d
   assert.equal(response.body.products[0].image, "data:image/png;base64,uploaded-image");
 });
 
-test("uses frontend-hosted fallback image paths when no products exist", async () => {
+test("returns an empty catalog when no MongoDB products exist", async () => {
   const handler = createGetProductsHandler({
     ProductModel: {
       async find() {
@@ -51,8 +51,21 @@ test("uses frontend-hosted fallback image paths when no products exist", async (
   await handler({}, response);
 
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(
-    response.body.products.map((product) => product.image),
-    ["/images/products/wheat-bread.png", "/images/products/white-bread.png"]
-  );
+  assert.deepEqual(response.body.products, []);
+});
+
+test("does not return demo products when MongoDB is unavailable", async () => {
+  const handler = createGetProductsHandler({
+    ProductModel: {
+      async find() {
+        throw new Error("database unavailable");
+      },
+    },
+  });
+  const response = createResponse();
+
+  await handler({}, response);
+
+  assert.equal(response.statusCode, 503);
+  assert.deepEqual(response.body.products, []);
 });

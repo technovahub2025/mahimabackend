@@ -35,6 +35,10 @@ const orderItemSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
+    trackInventory: {
+      type: Boolean,
+      default: true,
+    },
     total: {
       type: Number,
       required: true,
@@ -47,7 +51,7 @@ const orderSchema = new mongoose.Schema(
   {
     cartId: {
       type: String,
-      default: "default",
+      default: undefined,
     },
     customerName: {
       type: String,
@@ -79,10 +83,73 @@ const orderSchema = new mongoose.Schema(
       required: true,
       default: 0,
     },
+    checkoutId: {
+      type: String,
+      default: undefined,
+      trim: true,
+    },
+    publicOrderNumber: {
+      type: String,
+      default: undefined,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
+    paymentProvider: {
+      type: String,
+      enum: ["", "razorpay"],
+      default: "",
+    },
+    razorpayOrderId: {
+      type: String,
+      default: undefined,
+    },
+    razorpayPaymentId: {
+      type: String,
+      default: undefined,
+    },
+    paymentAmount: {
+      type: Number,
+      default: null,
+    },
+    paymentCurrency: {
+      type: String,
+      default: "INR",
+      trim: true,
+    },
     paymentStatus: {
       type: String,
-      enum: ["Pending", "Paid"],
+      enum: ["Pending", "Paid", "Failed", "Refunded"],
       default: "Pending",
+    },
+    paymentVerificationStatus: {
+      type: String,
+      enum: ["pending", "verified", "failed"],
+      default: "pending",
+    },
+    paymentCreatedAt: {
+      type: Date,
+      default: null,
+    },
+    paymentVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    paymentFailedAt: {
+      type: Date,
+      default: null,
+    },
+    paymentFailureReason: {
+      type: String,
+      default: "",
+    },
+    inventoryDeducted: {
+      type: Boolean,
+      default: false,
+    },
+    webhookEventIds: {
+      type: [String],
+      default: [],
     },
     orderStatus: {
       type: String,
@@ -99,5 +166,10 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+orderSchema.index({ checkoutId: 1 }, { unique: true, sparse: true });
+orderSchema.index({ publicOrderNumber: 1 }, { unique: true, sparse: true });
+orderSchema.index({ razorpayOrderId: 1 }, { unique: true, sparse: true });
+orderSchema.index({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("Order", orderSchema);

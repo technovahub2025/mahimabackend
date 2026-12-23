@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "test": "node --test services/whatsappService.test.js services/orderCreation.test.js services/productImages.test.js",
+    "test": "node --test services/whatsappService.test.js services/orderCreation.test.js services/productImages.test.js services/paymentIntegration.test.js services/emailService.test.js services/cartSession.test.js services/orderPricing.test.js services/inventoryService.test.js services/publicOrderNumberService.test.js config/runtime.test.js",
     "start": "node server.js"
   },
   "keywords": [],

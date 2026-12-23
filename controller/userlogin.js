@@ -4,7 +4,12 @@ const User = require("../model/authmodel");
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email: rawEmail, password } = req.body || {};
+    const email = String(rawEmail || "").trim().toLowerCase();
+
+    if (!email || !password || !/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({ message: "Invalid email or password" });
+    }
 
     const user = await User.findOne({ email });
 
@@ -36,7 +41,8 @@ const login = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("User login error:", error?.name || "request error");
+    res.status(500).json({ message: "Unable to log in" });
   }
 };
 

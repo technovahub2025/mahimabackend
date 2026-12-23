@@ -4,10 +4,10 @@ const User = require("../model/authmodel");
 
 const sendOtp = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = String(req.body?.email || "").trim().toLowerCase();
 
     // Validation
-    if (!email) {
+    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
       return res.status(400).json({ message: "Email is required" });
     }
 
@@ -42,7 +42,7 @@ const sendOtp = async (req, res) => {
 
       // 🔥 FIX SSL ERROR
       tls: {
-        rejectUnauthorized: false,
+        rejectUnauthorized: true,
       },
     });
 
@@ -64,7 +64,7 @@ const sendOtp = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       message: "Failed to send OTP",
-      error: error.message,
+      error: "Unable to send OTP",
     });
   }
 };

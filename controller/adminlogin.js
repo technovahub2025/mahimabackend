@@ -1,21 +1,12 @@
 const jwt = require("jsonwebtoken");
 
-// ✅ Static admin credentials
-const ADMIN_EMAIL = "admin@gmail.com";
-const ADMIN_PASSWORD = "Admin@123";
+const ADMIN_EMAIL = process.env.ADMIN_LOGIN_EMAIL || "";
+const ADMIN_PASSWORD = process.env.ADMIN_LOGIN_PASSWORD || "";
 
 const adminlogin = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
     
-    // 🔍 Debugging - Check what you're receiving
-    console.log("Received email:", JSON.stringify(email));
-    console.log("Received password:", JSON.stringify(password));
-    console.log("Expected email:", JSON.stringify(ADMIN_EMAIL));
-    console.log("Expected password:", JSON.stringify(ADMIN_PASSWORD));
-    console.log("Email match:", email === ADMIN_EMAIL);
-    console.log("Password match:", password === ADMIN_PASSWORD);
-
     // If this isn't the admin email, let the normal user login handler run.
     if (email !== ADMIN_EMAIL) {
       return next();
@@ -58,7 +49,7 @@ const adminlogin = async (req, res, next) => {
     });
 
   } catch (error) {
-    console.error("Admin login error:", error);
+    console.error("Admin login error:", error?.name || "request error");
     return res.status(500).json({
       success: false,
       message: "Internal server error",

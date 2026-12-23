@@ -12,6 +12,12 @@ const notificationSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+    recipientEmail: {
+      type: String,
+      default: "",
+      trim: true,
+      lowercase: true,
+    },
     recipientType: {
       type: String,
       enum: ["customer", "admin"],
@@ -19,13 +25,13 @@ const notificationSchema = new mongoose.Schema(
     },
     channel: {
       type: String,
-      enum: ["whatsapp"],
+      enum: ["whatsapp", "email"],
       required: true,
       default: "whatsapp",
     },
     status: {
       type: String,
-      enum: ["pending", "sent", "failed", "skipped"],
+      enum: ["pending", "processing", "accepted", "sent", "delivered", "failed", "skipped"],
       required: true,
       default: "pending",
     },
@@ -41,12 +47,42 @@ const notificationSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    acceptedAt: {
+      type: Date,
+      default: null,
+    },
+    deliveredAt: {
+      type: Date,
+      default: null,
+    },
+    attempts: {
+      type: Number,
+      default: 0,
+    },
+    lastAttemptAt: {
+      type: Date,
+      default: null,
+    },
+    nextRetryAt: {
+      type: Date,
+      default: null,
+    },
+    providerAccepted: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
 
 notificationSchema.index(
-  { orderId: 1, recipientPhone: 1, recipientType: 1, channel: 1 },
+  {
+    orderId: 1,
+    recipientPhone: 1,
+    recipientEmail: 1,
+    recipientType: 1,
+    channel: 1,
+  },
   { unique: true }
 );
 
