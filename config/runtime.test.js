@@ -56,6 +56,18 @@ test("production configuration rejects test databases and test Razorpay keys", (
   assert.equal(looksLikeTestDatabase("mahimy_test"), true);
 });
 
+test("production email configuration requires Resend instead of SMTP credentials", () => {
+  const errors = getProductionConfigurationErrors(productionEnvironment({
+    EMAIL_ENABLED: "true",
+    ADMIN_EMAIL: "admin@example.com",
+    RESEND_API_KEY: "",
+  }));
+
+  assert.ok(errors.includes("RESEND_API_KEY is required"));
+  assert.equal(errors.some((error) => error.includes("MAIL_USER")), false);
+  assert.equal(errors.some((error) => error.includes("MAIL_PASS")), false);
+});
+
 test("development CORS defaults are localhost-only when no origins are configured", () => {
   assert.deepEqual(getAllowedOrigins({ NODE_ENV: "development" }), [
     "http://localhost:3000",

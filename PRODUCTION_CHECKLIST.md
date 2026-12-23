@@ -5,7 +5,7 @@
 - [ ] Production MongoDB URI is configured in Render and targets the intended production database.
 - [ ] Production MongoDB access has been verified separately with read-only credentials.
 - [ ] `NODE_ENV=production` and HTTPS `FRONTEND_ORIGINS` are set.
-- [ ] `JWT_SECRET`, `CART_SESSION_SECRET`, admin credentials, and SMTP values are configured.
+- [ ] `JWT_SECRET`, `CART_SESSION_SECRET`, admin credentials, `RESEND_API_KEY`, and `ADMIN_EMAIL` are configured.
 - [ ] Razorpay uses `rzp_live_` credentials and a configured webhook secret.
 - [ ] Razorpay webhook URL and signature verification are tested without exposing secrets.
 - [ ] Vercel has `REACT_APP_API_BASE_URL=https://<backend>/api`; no localhost URL remains in the production build.

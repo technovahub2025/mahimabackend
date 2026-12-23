@@ -65,13 +65,14 @@ test("sends separate customer and admin emails and tracks accepted messages", as
   const sent = [];
   const result = await sendOrderEmailNotifications(order, {
     model,
-    env: { EMAIL_ENABLED: "true", MAIL_USER: "sender@example.com", MAIL_PASS: "test", ADMIN_EMAIL: "admin@example.com" },
-    transporter: { async sendMail(message) { sent.push(message); return { messageId: `msg-${sent.length}` }; } },
+    env: { EMAIL_ENABLED: "true", RESEND_API_KEY: "re_test_key", ADMIN_EMAIL: "admin@example.com" },
+    resendClient: { emails: { async send(message) { sent.push(message); return { data: { id: `msg-${sent.length}` } }; } } },
     logger: { info() {}, warn() {}, error() {} },
   });
 
   assert.equal(result.sent, 2);
   assert.deepEqual(sent.map((message) => message.to).sort(), ["admin@example.com", "asha@example.com"]);
+  assert.equal(sent.every((message) => message.from === "orders@mahimyfoods.com"), true);
   assert.equal(model.records.every((record) => record.status === "sent"), true);
 });
 
@@ -79,11 +80,27 @@ test("email provider failures are isolated and recorded", async () => {
   const model = new FakeNotificationModel();
   const result = await sendOrderEmailNotifications(order, {
     model,
-    env: { EMAIL_ENABLED: "true", MAIL_USER: "sender@example.com", MAIL_PASS: "test", ADMIN_EMAIL: "admin@example.com" },
-    transporter: { async sendMail() { throw new Error("SMTP unavailable"); } },
+    env: { EMAIL_ENABLED: "true", RESEND_API_KEY: "re_test_key", ADMIN_EMAIL: "admin@example.com" },
+    resendClient: { emails: { async send() { return { error: { message: "Resend unavailable" } }; } } },
     logger: { info() {}, warn() {}, error() {} },
   });
 
   assert.equal(result.failed, 2);
   assert.equal(model.records.every((record) => record.status === "failed"), true);
+});
+
+test("missing Resend configuration skips both email recipients safely", async () => {
+  const model = new FakeNotificationModel();
+  let calls = 0;
+  const result = await sendOrderEmailNotifications(order, {
+    model,
+    env: { EMAIL_ENABLED: "true", ADMIN_EMAIL: "admin@example.com" },
+    resendClient: { emails: { async send() { calls += 1; } } },
+    logger: { info() {}, warn() {}, error() {} },
+  });
+
+  assert.equal(result.skipped, 2);
+  assert.equal(calls, 0);
+  assert.equal(model.records.every((record) => record.status === "skipped"), true);
+  assert.match(model.records[0].errorMessage, /RESEND_API_KEY/);
 });

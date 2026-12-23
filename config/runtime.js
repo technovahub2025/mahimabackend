@@ -69,8 +69,7 @@ const getProductionConfigurationErrors = (env = process.env) => {
 
   const email = getEmailConfig(env);
   if (email.enabled) {
-    requireValue("MAIL_USER");
-    requireValue("MAIL_PASS");
+    requireValue("RESEND_API_KEY");
     requireValue("ADMIN_EMAIL");
   }
 

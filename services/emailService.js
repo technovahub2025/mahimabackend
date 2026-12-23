@@ -1,4 +1,4 @@
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
 const Notification = require("../model/notificationmodel");
 const { getEmailConfig, getEmailMissingConfiguration } = require("../config/email");
 const {
@@ -75,7 +75,7 @@ const sendOrderEmailNotifications = async (
   order,
   {
     model = Notification,
-    transporter,
+    resendClient,
     env = process.env,
     logger = console,
     retryFailed = false,
@@ -94,17 +94,9 @@ const sendOrderEmailNotifications = async (
     { type: "admin", email: normalizeEmail(config.adminEmail) || "unconfigured" },
   ];
 
-  let activeTransporter = transporter;
-  if (config.enabled && missingConfiguration.length === 0 && !activeTransporter) {
-    activeTransporter = nodemailer.createTransport({
-      host: config.smtpHost,
-      port: config.smtpPort,
-      secure: config.smtpSecure,
-      auth: { user: config.user, pass: config.password },
-      connectionTimeout: config.requestTimeoutMs,
-      greetingTimeout: config.requestTimeoutMs,
-      socketTimeout: config.requestTimeoutMs,
-    });
+  let activeResendClient = resendClient;
+  if (config.enabled && missingConfiguration.length === 0 && !activeResendClient) {
+    activeResendClient = new Resend(config.apiKey);
   }
 
   for (const recipient of recipients) {
@@ -159,21 +151,24 @@ const sendOrderEmailNotifications = async (
     }
 
     try {
-      const result = await activeTransporter.sendMail({
-        from: config.user,
+      const result = await activeResendClient.emails.send({
+        from: config.fromAddress,
         to: recipient.email,
         ...buildOrderEmailContent(order, recipient.type),
       });
+      if (result?.error) {
+        throw new Error(result.error.message || "Resend email request failed");
+      }
       await updateNotification(details, {
         status: "sent",
-        providerMessageId: String(result?.messageId || ""),
+        providerMessageId: String(result?.data?.id || result?.id || ""),
         providerAccepted: true,
         errorMessage: "",
         sentAt: new Date(),
         nextRetryAt: null,
       }, { model });
       summary.sent += 1;
-      log(logger, "info", "Email notification accepted by SMTP provider", {
+      log(logger, "info", "Email notification accepted by Resend API", {
         orderId: String(order?._id || ""),
         recipientType: recipient.type,
       });

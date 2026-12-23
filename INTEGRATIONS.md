@@ -1,6 +1,6 @@
 # Payment and notification setup
 
-The backend keeps Razorpay secrets, SMTP credentials and WhatsApp credentials server-side. The frontend receives only the Razorpay `key_id`, amount, currency and Razorpay order ID.
+The backend keeps Razorpay secrets, the Resend API key and WhatsApp credentials server-side. The frontend receives only the Razorpay `key_id`, amount, currency and Razorpay order ID.
 
 ## Flow
 
@@ -18,10 +18,10 @@ Copy `.env.example` to `.env` in deployment configuration. Configure at minimum:
 - `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET`, `CART_SESSION_SECRET`, `PORT`, and an HTTPS `FRONTEND_ORIGINS` allowlist
 - `ADMIN_LOGIN_EMAIL` and `ADMIN_LOGIN_PASSWORD` for the existing admin login
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
-- `MAIL_USER`, `MAIL_PASS`, and `ADMIN_EMAIL` for transactional email
+- `RESEND_API_KEY` and `ADMIN_EMAIL` for transactional email
 - WhatsApp variables from `.env.example` after Meta template approval
 
-`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `MAIL_PASS` and `WHATSAPP_ACCESS_TOKEN` must never be placed in the frontend environment or returned by an API.
+`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RESEND_API_KEY` and `WHATSAPP_ACCESS_TOKEN` must never be placed in the frontend environment or returned by an API.
 
 ## Razorpay Dashboard
 
@@ -40,13 +40,13 @@ Use the same value for `RAZORPAY_WEBHOOK_SECRET` and enable at least:
 
 The receiver validates `X-Razorpay-Signature` against the raw request body and deduplicates `X-Razorpay-Event-Id` durably.
 
-## Gmail SMTP
+## Resend
 
-Use a Gmail App Password in `MAIL_PASS`; do not use the normal account password. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, and `SMTP_SECURE=false` unless the provider configuration requires otherwise.
+Create a Resend API key and configure it as `RESEND_API_KEY`. The verified sender is fixed to `orders@mahimyfoods.com`.
 
 ## Frontend deployment
 
-For local development, the frontend defaults to `http://localhost:4000/api`. In Vercel, set the build-time variable `REACT_APP_API_BASE_URL` to the deployed backend API base URL, for example `https://<backend-domain>/api`. Do not put any backend secret, SMTP password, Razorpay secret or WhatsApp token in Vercel.
+For local development, the frontend defaults to `http://localhost:4000/api`. In Vercel, set the build-time variable `REACT_APP_API_BASE_URL` to the deployed backend API base URL, for example `https://<backend-domain>/api`. Do not put any backend secret, Resend API key, Razorpay secret or WhatsApp token in Vercel.
 
 ## Meta WhatsApp
 

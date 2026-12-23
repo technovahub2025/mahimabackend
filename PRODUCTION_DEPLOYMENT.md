@@ -16,8 +16,7 @@ ADMIN_LOGIN_PASSWORD=<admin password>
 RAZORPAY_KEY_ID=rzp_live_<live key id>
 RAZORPAY_KEY_SECRET=<live key secret>
 RAZORPAY_WEBHOOK_SECRET=<webhook secret>
-MAIL_USER=<SMTP user>
-MAIL_PASS=<SMTP app password>
+RESEND_API_KEY=<Resend API key>
 ADMIN_EMAIL=<admin email>
 WHATSAPP_ENABLED=false
 WHATSAPP_ACCESS_TOKEN=<Meta token when enabled>
@@ -44,7 +43,7 @@ Set the build-time variable:
 REACT_APP_API_BASE_URL=https://<render-backend-domain>/api
 ```
 
-Do not set `MONGO_URI`, Razorpay secrets, SMTP passwords, or WhatsApp access tokens in Vercel. Redeploy after changing this variable. Confirm the built browser requests use the Render URL, not localhost.
+Do not set `MONGO_URI`, Razorpay secrets, the Resend API key, or WhatsApp access tokens in Vercel. Redeploy after changing this variable. Confirm the built browser requests use the Render URL, not localhost.
 
 ## Safe rollout
 

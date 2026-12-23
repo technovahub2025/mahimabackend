@@ -1,6 +1,7 @@
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
 const otpGenerator = require("otp-generator");
 const User = require("../model/authmodel");
+const { getEmailConfig, getEmailMissingConfiguration } = require("../config/email");
 
 const sendOtp = async (req, res) => {
   try {
@@ -30,32 +31,25 @@ const sendOtp = async (req, res) => {
     user.otpExpiry = Date.now() + 5 * 60 * 1000; // 5 minutes
     await user.save();
 
-    // SMTP Transport (FIXED VERSION)
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASS, // MUST BE APP PASSWORD
-      },
+    const config = getEmailConfig();
+    const missingConfiguration = getEmailMissingConfiguration(config);
+    if (!config.enabled || missingConfiguration.length > 0) {
+      return res.status(503).json({ message: "Email service is not configured" });
+    }
+    const resend = new Resend(config.apiKey);
 
-      // 🔥 FIX SSL ERROR
-      tls: {
-        rejectUnauthorized: true,
-      },
-    });
 
     // Email content
     const mailOptions = {
-      from: process.env.MAIL_USER,
+      from: config.fromAddress,
       to: email,
       subject: "Your OTP Code",
       text: `Your OTP is ${otp}. It is valid for 5 minutes.`,
     };
 
     // Send mail
-    await transporter.sendMail(mailOptions);
+    const result = await resend.emails.send(mailOptions);
+    if (result?.error) throw new Error(result.error.message || "Resend email request failed");
 
     res.status(200).json({
       message: "OTP sent successfully",
